@@ -26,6 +26,8 @@
     let
       inherit (inputs.nixpkgs) lib;
 
+      rustPkgMeta = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package;
+
       pkgsFor = system: {
         inherit system;
         pkgs = import inputs.nixpkgs {
@@ -73,42 +75,80 @@
         }
       );
 
-      packages = forEachSupportedSystem (
+      apps = forEachSupportedSystem (
         { pkgs, ... }:
+        {
+          hello-minnows = {
+            type = "app";
+            program = lib.getExe pkgs.hello-minnows;
+          };
+        }
+      );
+
+      checks = forEachSupportedSystem (
+        { pkgs, ... }:
+        {
+          inherit (pkgs) hello-minnows;
+
+          hello-crate-clippy = pkgs.craneLib.cargoClippy (
+            pkgs.commonArgs
+            // {
+              inherit (pkgs) cargoArtifacts;
+              cargoClippyExtraArgs = "--all-targets -- --deny warnings";
+            }
+          );
+
+          hello-crate-fmt = pkgs.craneLib.cargoFmt {
+            inherit (pkgs) src;
+          };
+        }
+      );
+
+      packages = forEachSupportedSystem (
+        { pkgs, system }:
+        {
+          default = self.packages.${system}.hello-minnows;
+          inherit (pkgs) hello-minnows;
+        }
+      );
+
+      overlays.default =
+        final: prev:
         let
-          src = pkgs.craneLib.cleanCargoSource ./.;
+          craneLib = inputs.crane.mkLib final;
+
+          src = craneLib.cleanCargoSource ./.;
 
           commonArgs = {
+            pname = rustPkgMeta.name;
+            inherit (rustPkgMeta) version;
             inherit src;
             strictDeps = true;
 
-            buildInputs = [
-              # Add additional build inputs here
-            ]
-            ++ lib.optionals pkgs.stdenv.isDarwin [
-              # Additional darwin specific inputs can be set here
-              pkgs.libiconv
+            buildInputs = lib.optionals final.stdenv.isDarwin [
+              final.libiconv
             ];
 
-            # Additional environment variables can be set directly
-            # MY_CUSTOM_VAR = "some value";
+            meta.mainProgram = rustPkgMeta.name;
           };
 
-          cargoArtifacts = pkgs.craneLib.buildDepsOnly commonArgs;
+          cargoArtifacts = craneLib.buildDepsOnly commonArgs;
         in
         {
-          default = pkgs.craneLib.buildPackage (
+          inherit
+            cargoArtifacts
+            commonArgs
+            craneLib
+            src
+            ;
+
+          hello-minnows = craneLib.buildPackage (
             commonArgs
             // {
               inherit cargoArtifacts;
             }
           );
-        }
-      );
-
-      overlays.default = final: prev: {
-        craneLib = inputs.crane.mkLib final;
-      };
+        };
 
       inherit (inputs.minnows) schemas;
     };
