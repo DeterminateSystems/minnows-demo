@@ -150,6 +150,8 @@
           );
         };
 
+      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
+
       inherit (inputs.minnows) schemas;
     };
 }
