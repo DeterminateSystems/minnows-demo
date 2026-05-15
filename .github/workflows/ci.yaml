@@ -5,35 +5,38 @@ on:
       - main
 
 jobs:
-  checks-x86_64-linux:
-    runs-on: UbuntuLatest32Cores128G
+  checks:
+    runs-on: ${{ matrix.systems.runner }}
     permissions:
       id-token: write
       contents: read
+    strategy:
+      matrix:
+        systems:
+          - runner: UbuntuLatest32Cores128G
+            nix-system: x86_64-linux
+          - runner: UbuntuLatest32Cores128GArm
+            nix-system: aarch64-linux
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
       - uses: DeterminateSystems/determinate-nix-action@main
       - uses: DeterminateSystems/flakehub-cache-action@main
-      - run: |
+
+      - name: nix flake check for ${{ matrix.systems.nix-system }}
+        run: |
           nix flake check --build-all --keep-going
 
-  checks-aarch64-linux:
-    runs-on: UbuntuLatest32Cores128GArm
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v6
-      - uses: DeterminateSystems/determinate-nix-action@main
-      - uses: DeterminateSystems/flakehub-cache-action@main
-      - run: |
-          nix flake check --build-all --keep-going
+      - name: Build Minnows bootspec
+        run: |
+          nix build .#minnowsSystems.${{ matrix.systems.nix-system }}.demo-hello-minnows.bootspec
 
   success:
+    needs: checks
     runs-on: ubuntu-latest
-    needs:
-      - checks-aarch64-linux
-      - checks-x86_64-linux
+    permissions:
+      contents: read
     if: ${{ success() || failure() }}
     steps:
       - run: "true"

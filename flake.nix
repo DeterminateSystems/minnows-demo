@@ -110,6 +110,7 @@
         { pkgs, system }:
         {
           default = self.packages.${system}.hello-minnows;
+
           inherit (pkgs) hello-minnows;
         }
       );
