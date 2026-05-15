@@ -76,8 +76,10 @@
       );
 
       apps = forEachSupportedSystem (
-        { pkgs, ... }:
+        { pkgs, system }:
         {
+          default = self.apps.${system}.hello-minnows;
+
           hello-minnows = {
             type = "app";
             program = lib.getExe pkgs.hello-minnows;
