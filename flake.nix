@@ -1,158 +1,153 @@
 {
-  description = "Build a cargo project";
+  description = "Try Minnows";
 
   inputs = {
+    minnows.url = "https://flakehub.com/f/DeterminateSystems/minnows/0.1";
+
     nixpkgs.follows = "minnows/nixpkgs";
 
-    crane.url = "github:ipetkov/crane";
-
-    flake-utils.url = "github:numtide/flake-utils";
+    crane.url = "https://flakehub.com/f/ipetkov/crane/0";
 
     advisory-db = {
       url = "github:rustsec/advisory-db";
       flake = false;
     };
 
-    minnows.url = "https://flakehub.com/f/DeterminateSystems/minnows/*";
-
-    minnows-platform-qemu.url = "https://flakehub.com/f/DeterminateSystems/minnows-platform-qemu/*";
-    minnows-platform-qemu.inputs.nixpkgs.follows = "nixpkgs";
-    minnows-flow-debug-shell.url = "https://flakehub.com/f/DeterminateSystems/minnows-flow-debug-shell/*";
+    minnows-platform-qemu = {
+      url = "https://flakehub.com/f/DeterminateSystems/minnows-platform-qemu/0.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    minnows-flow-debug-shell.url = "https://flakehub.com/f/DeterminateSystems/minnows-flow-debug-shell/0.1";
   };
 
   outputs =
-    {
-      self,
-      nixpkgs,
-      crane,
-      flake-utils,
-      advisory-db,
-      ...
-    }@inputs:
-    (flake-utils.lib.eachDefaultSystem (
-      system:
-      let
-        pkgs = nixpkgs.legacyPackages.${system};
+    { self, ... }@inputs:
 
-        inherit (pkgs) lib;
+    let
+      inherit (inputs.nixpkgs) lib;
 
-        craneLib = crane.mkLib pkgs;
-        src = craneLib.cleanCargoSource ./.;
+      rustPkgMeta = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package;
 
-        # Common arguments can be set here to avoid repeating them later
-        commonArgs = {
-          inherit src;
-          strictDeps = true;
-
-          buildInputs = [
-            # Add additional build inputs here
-          ]
-          ++ lib.optionals pkgs.stdenv.isDarwin [
-            # Additional darwin specific inputs can be set here
-            pkgs.libiconv
-          ];
-
-          # Additional environment variables can be set directly
-          # MY_CUSTOM_VAR = "some value";
+      pkgsFor = system: {
+        inherit system;
+        pkgs = import inputs.nixpkgs {
+          inherit system;
+          overlays = [ self.overlays.default ];
         };
+      };
 
-        # Build *just* the cargo dependencies, so we can reuse
-        # all of that work (e.g. via cachix) when running in CI
-        cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+      forEachLinuxSystem =
+        f: lib.genAttrs [ "aarch64-linux" "x86_64-linux" ] (system: f (pkgsFor system));
 
-        # Build the actual crate itself, reusing the dependency
-        # artifacts from above.
-        my-crate = craneLib.buildPackage (
-          commonArgs
-          // {
-            inherit cargoArtifacts;
-          }
-        );
-      in
-      {
-        checks = {
-          # Build the crate as part of `nix flake check` for convenience
-          inherit my-crate;
+      forEachSupportedSystem =
+        f:
+        lib.genAttrs [
+          "aarch64-linux"
+          "x86_64-linux"
+          "aarch64-darwin"
+        ] (system: f (pkgsFor system));
+    in
+    {
+      minnowsSystems = forEachLinuxSystem (
+        { system, ... }:
+        {
+          demo-hello-minnows = import ./system.nix {
+            inherit inputs system;
+          };
+        }
+      );
 
-          # Run clippy (and deny all warnings) on the crate source,
-          # again, reusing the dependency artifacts from above.
-          #
-          # Note that this is done as a separate derivation so that
-          # we can block the CI if there are issues here, but not
-          # prevent downstream consumers from building our crate by itself.
-          my-crate-clippy = craneLib.cargoClippy (
-            commonArgs
+      devShells = forEachSupportedSystem (
+        { pkgs, system }:
+        {
+          default = pkgs.craneLib.devShell {
+            checks = self.checks.${system};
+
+            packages = [];
+          };
+        }
+      );
+
+      apps = forEachSupportedSystem (
+        { pkgs, system }:
+        {
+          default = self.apps.${system}.hello-minnows;
+
+          hello-minnows = {
+            type = "app";
+            program = lib.getExe pkgs.hello-minnows;
+          };
+        }
+      );
+
+      checks = forEachSupportedSystem (
+        { pkgs, ... }:
+        {
+          inherit (pkgs) hello-minnows;
+
+          hello-crate-clippy = pkgs.craneLib.cargoClippy (
+            pkgs.commonArgs
             // {
-              inherit cargoArtifacts;
+              inherit (pkgs) cargoArtifacts;
               cargoClippyExtraArgs = "--all-targets -- --deny warnings";
             }
           );
 
-          my-crate-doc = craneLib.cargoDoc (
-            commonArgs
-            // {
-              inherit cargoArtifacts;
-              # This can be commented out or tweaked as necessary, e.g. set to
-              # `--deny rustdoc::broken-intra-doc-links` to only enforce that lint
-              env.RUSTDOCFLAGS = "--deny warnings";
-            }
-          );
+          hello-crate-fmt = pkgs.craneLib.cargoFmt {
+            inherit (pkgs) src;
+          };
+        }
+      );
 
-          # Check formatting
-          my-crate-fmt = craneLib.cargoFmt {
+      packages = forEachSupportedSystem (
+        { pkgs, system }:
+        {
+          default = self.packages.${system}.hello-minnows;
+
+          inherit (pkgs) hello-minnows;
+        }
+      );
+
+      overlays.default =
+        final: prev:
+        let
+          craneLib = inputs.crane.mkLib final;
+
+          src = craneLib.cleanCargoSource ./.;
+
+          commonArgs = {
+            pname = rustPkgMeta.name;
+            inherit (rustPkgMeta) version;
             inherit src;
+            strictDeps = true;
+
+            buildInputs = lib.optionals final.stdenv.isDarwin [
+              final.libiconv
+            ];
+
+            meta.mainProgram = rustPkgMeta.name;
           };
 
-          my-crate-toml-fmt = craneLib.taploFmt {
-            src = pkgs.lib.sources.sourceFilesBySuffices src [ ".toml" ];
-            # taplo arguments can be further customized below as needed
-            # taploExtraArgs = "--config ./taplo.toml";
-          };
+          cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+        in
+        {
+          inherit
+            cargoArtifacts
+            commonArgs
+            craneLib
+            src
+            ;
 
-          # Run tests with cargo-nextest
-          # Consider setting `doCheck = false` on `my-crate` if you do not want
-          # the tests to run twice
-          my-crate-nextest = craneLib.cargoNextest (
+          hello-minnows = craneLib.buildPackage (
             commonArgs
             // {
               inherit cargoArtifacts;
-              partitions = 1;
-              partitionType = "count";
-              cargoNextestPartitionsExtraArgs = "--no-tests=pass";
             }
           );
         };
 
-        packages = {
-          default = my-crate;
-        };
+      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
 
-        apps.default = flake-utils.lib.mkApp {
-          drv = my-crate;
-        };
-
-        devShells.default = craneLib.devShell {
-          # Inherit inputs from checks.
-          checks = self.checks.${system};
-
-          # Additional dev-shell environment variables can be set directly
-          # MY_CUSTOM_DEVELOPMENT_VAR = "something else";
-
-          # Extra inputs can be added here; cargo and rustc are provided by default.
-          packages = [
-            # pkgs.ripgrep
-          ];
-        };
-      }
-    ) // {
-      schemas = inputs.minnows.schemas;
-      minnowsSystems.x86_64-linux.demo-hello-minnows = import ./system.nix {
-        inherit inputs;
-        system = "x86_64-linux";
-      };
-      minnowsSystems.aarch64-linux.demo-hello-minnows = import ./system.nix {
-        inherit inputs;
-        system = "aarch64-linux";
-      };
-    });
+      inherit (inputs.minnows) schemas;
+    };
 }

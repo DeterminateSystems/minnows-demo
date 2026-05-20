@@ -1,6 +1,6 @@
 { inputs, system }:
 
-inputs.minnows.lib.minnowsSystem rec {
+inputs.minnows.lib.minnowsSystem {
   inherit system;
 
   metadata = {
@@ -44,7 +44,7 @@ inputs.minnows.lib.minnowsSystem rec {
 
   flows.hello-minnows = {
     definition = import ./flow.nix { inherit inputs system; };
-    config = {};
+    config = { };
     resources = {
       users.user = "hello-minnows";
       groups.group = "hello-minnows";
