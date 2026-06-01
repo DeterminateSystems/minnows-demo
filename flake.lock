@@ -163,12 +163,12 @@
     },
     "flake-schemas": {
       "locked": {
-        "lastModified": 1775244557,
-        "narHash": "sha256-iYXRXIX9eafJmwJFAhqT3YxvvpNRuPFSLRCSpvGh8Ic=",
-        "rev": "15edbeeaf77e42216dbcba8bfd907fdeabb75a2b",
-        "revCount": 132,
+        "lastModified": 1780327564,
+        "narHash": "sha256-HiRPtA0spK+Dkgbhz/1zW9glXxNVB+L4Rj2VYmdawb8=",
+        "rev": "6cc9bd98891b1fc6bb2b8cb3277df8bc72799ca6",
+        "revCount": 149,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/flake-schemas/0.4.2/019d5cf2-ee3c-7313-964e-f3f83c35d509/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/flake-schemas/0.5.0/019e83cf-9af3-78b1-ac5b-70e68ad1efe1/source.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -225,12 +225,12 @@
         "typix": "typix"
       },
       "locked": {
-        "lastModified": 1778535872,
-        "narHash": "sha256-AnBeBbQYB3aH7K5Uf3ovWaFpwI2iaNmnjqnlE8yWetA=",
-        "rev": "9ee98c1716b1a7c8cf1ac96f65f63faa8360bbb5",
-        "revCount": 2566,
+        "lastModified": 1780333210,
+        "narHash": "sha256-cJegw3QN+Yp9uuyHR5bxd8XqMOFWgXN6BgWr2CPL9qQ=",
+        "rev": "50423cad2e980a6b9969b7372c4cd96233a8cd3c",
+        "revCount": 2620,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/minnows/0.1.2566%2Brev-9ee98c1716b1a7c8cf1ac96f65f63faa8360bbb5/019e1902-1d84-7cb3-951b-6de23c3bc0c8/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/minnows/0.1.2620%2Brev-50423cad2e980a6b9969b7372c4cd96233a8cd3c/019e8421-f36e-7313-a042-8fbd05d3b47c/source.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -370,6 +370,10 @@
       "inputs": {
         "advisory-db": "advisory-db",
         "crane": "crane",
+        "flake-schemas": [
+          "minnows",
+          "flake-schemas"
+        ],
         "minnows": "minnows",
         "minnows-flow-debug-shell": "minnows-flow-debug-shell",
         "minnows-platform-qemu": "minnows-platform-qemu",
