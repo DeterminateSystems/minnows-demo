@@ -5,6 +5,7 @@
     minnows.url = "https://flakehub.com/f/DeterminateSystems/minnows/0.1";
 
     nixpkgs.follows = "minnows/nixpkgs";
+    flake-schemas.follows = "minnows/flake-schemas";
 
     crane.url = "https://flakehub.com/f/ipetkov/crane/0";
 
@@ -63,7 +64,7 @@
           default = pkgs.craneLib.devShell {
             checks = self.checks.${system};
 
-            packages = [];
+            packages = [ ];
           };
         }
       );
@@ -148,6 +149,19 @@
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
 
-      inherit (inputs.minnows) schemas;
+      schemas = {
+        inherit (inputs.minnows.exportedSchemas) minnowsSystems;
+      }
+      // {
+        inherit (inputs.flake-schemas.exportedSchemas)
+          apps
+          checks
+          devShells
+          formatter
+          overlays
+          packages
+          schemas
+          ;
+      };
     };
 }
